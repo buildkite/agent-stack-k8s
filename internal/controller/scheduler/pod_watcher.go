@@ -18,7 +18,7 @@ import (
 	"github.com/buildkite/roko"
 
 	"github.com/google/uuid"
-	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/jedib0t/go-pretty/v6/list"
 	corev1 "k8s.io/api/core/v1"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -425,15 +425,13 @@ func (w *podWatcher) formatInitContainerFails(terms map[string]*corev1.Container
 	}
 	slices.Sort(keys)
 
-	tw := table.NewWriter()
-	tw.SetStyle(table.StyleRounded)
-	tw.AppendHeader(table.Row{"CONTAINER", "EXIT CODE", "SIGNAL", "REASON", "MESSAGE"})
-	tw.AppendSeparator()
+	lw := list.NewWriter()
 	for _, key := range keys {
 		term := terms[key]
-		tw.AppendRow(table.Row{key, term.ExitCode, term.Signal, term.Reason, term.Message})
+		lw.AppendItem(fmt.Sprintf("%s: exit code %d, signal %d, reason %s", key, term.ExitCode, term.Signal, term.Reason))
+		appendMessageItem(lw, term.Message)
 	}
-	return "The following init containers failed:\n\n" + tw.Render()
+	return "The following init containers failed:\n\n" + lw.Render()
 }
 
 func (w *podWatcher) formatImagePullFailureMessage(statuses []corev1.ContainerStatus) string {
@@ -441,25 +439,30 @@ func (w *podWatcher) formatImagePullFailureMessage(statuses []corev1.ContainerSt
 		return cmp.Compare(a.Name, b.Name)
 	})
 
-	tw := table.NewWriter()
-	tw.SetStyle(table.StyleRounded)
-	tw.AppendHeader(table.Row{"CONTAINER", "IMAGE REF", "REASON", "MESSAGE"})
-	tw.AppendSeparator()
+	lw := list.NewWriter()
 	for _, status := range statuses {
 		// So far this function is only used for Waiting statuses.
-		tw.AppendRow(table.Row{
-			status.Name,
-			strconv.Quote(status.Image), // may be malformed, hence quoting
-			status.State.Waiting.Reason,
-			status.State.Waiting.Message,
-		})
+		// The image ref may be malformed, hence quoting.
+		lw.AppendItem(fmt.Sprintf("%s: %s, image %s", status.Name, status.State.Waiting.Reason, strconv.Quote(status.Image)))
+		appendMessageItem(lw, status.State.Waiting.Message)
 	}
-	return "The following containers could not be created or their images could not be pulled:\n\n" + tw.Render()
+	return "The following containers could not be created or their images could not be pulled:\n\n" + lw.Render()
+}
+
+// appendMessageItem adds msg as an indented item under the last item, if msg
+// is not empty.
+func appendMessageItem(lw list.Writer, msg string) {
+	if msg == "" {
+		return
+	}
+	lw.Indent()
+	lw.AppendItem(msg)
+	lw.UnIndent()
 }
 
 // formatImagePullFailureNotification produces a compact, single-line summary of
 // image pull failures for a stack notification. Notifications have a small
-// length limit (the full table goes to the job log via FailJob instead), so
+// length limit (the full list goes to the job log via FailJob instead), so
 // this keeps to "container: Reason (message)" per failing container.
 func formatImagePullFailureNotification(statuses []corev1.ContainerStatus) string {
 	slices.SortFunc(statuses, func(a, b corev1.ContainerStatus) int {

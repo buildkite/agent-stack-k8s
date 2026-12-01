@@ -220,6 +220,64 @@ func TestFormatImagePullFailureNotification(t *testing.T) {
 	}
 }
 
+func TestFormatImagePullFailureMessage(t *testing.T) {
+	t.Parallel()
+
+	statuses := []corev1.ContainerStatus{
+		{
+			Name:  "sidecar",
+			Image: "bad image\tref",
+			State: corev1.ContainerState{
+				Waiting: &corev1.ContainerStateWaiting{Reason: "InvalidImageName"},
+			},
+		},
+		{
+			Name:  "agent",
+			Image: "nope:latest",
+			State: corev1.ContainerState{
+				Waiting: &corev1.ContainerStateWaiting{
+					Reason:  "ImagePullBackOff",
+					Message: "Back-off pulling image \"nope:latest\"\nsecond line",
+				},
+			},
+		},
+	}
+
+	got := (&podWatcher{}).formatImagePullFailureMessage(statuses)
+	want := `The following containers could not be created or their images could not be pulled:
+
+* agent: ImagePullBackOff, image "nope:latest"
+  * Back-off pulling image "nope:latest"
+    second line
+* sidecar: InvalidImageName, image "bad image\tref"`
+	if got != want {
+		t.Errorf("formatImagePullFailureMessage(statuses) =\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestFormatInitContainerFails(t *testing.T) {
+	t.Parallel()
+
+	terms := map[string]*corev1.ContainerStateTerminated{
+		"copy-agent": {ExitCode: 137, Signal: 9, Reason: "OOMKilled"},
+		"checkout": {
+			ExitCode: 1,
+			Reason:   "Error",
+			Message:  "fatal: could not read Username",
+		},
+	}
+
+	got := (&podWatcher{}).formatInitContainerFails(terms)
+	want := `The following init containers failed:
+
+* checkout: exit code 1, signal 0, reason Error
+  * fatal: could not read Username
+* copy-agent: exit code 137, signal 9, reason OOMKilled`
+	if got != want {
+		t.Errorf("formatInitContainerFails(terms) =\n%s\nwant:\n%s", got, want)
+	}
+}
+
 // TestPodHasFailingImages_RunningPod confirms the detection logic itself works
 // on a Running pod whose command container is in ImagePullBackOff (the scenario
 // in SUP-6708). A failure here would mean Option A's notification can never
