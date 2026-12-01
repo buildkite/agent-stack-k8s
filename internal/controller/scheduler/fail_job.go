@@ -21,18 +21,22 @@ type FailureInfo struct {
 // failForK8sObject figures out how to fail the BK job corresponding to
 // the k8s object (a pod or job) by inspecting the object's labels.
 func failForK8sObject(ctx context.Context, logger *slog.Logger, obj metav1.Object, failureInfo FailureInfo, agentClient *api.AgentClient) error {
-	logger.Info(
-		"failing a job for k8s object",
-		"name", obj.GetName(),
-	)
-
 	// Matching tags are required order to connect the temporary agent.
 	labels := obj.GetLabels()
 	jobUUID := labels[config.UUIDLabel]
 	if jobUUID == "" {
-		logger.Error("object missing UUID label", "label", config.UUIDLabel)
+		logger.Error("object missing UUID label", "name", obj.GetName(), "label", config.UUIDLabel)
 		return errors.New("missing UUID label")
 	}
+
+	// Log the full message, because Buildkite crops long failure messages and
+	// the k8s object is often deleted afterwards.
+	logger.Info(
+		"failing a job for k8s object",
+		"name", obj.GetName(),
+		"jobUUID", jobUUID,
+		"message", failureInfo.Message,
+	)
 
 	return agentClient.FailJob(ctx, jobUUID, failureInfo.Message)
 }
