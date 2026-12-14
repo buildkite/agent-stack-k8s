@@ -1302,6 +1302,50 @@ func TestBuildSkipCheckout(t *testing.T) {
 	}
 }
 
+func TestBuildStepSkipCheckout(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name         string
+		step         string
+		defaultSkip  bool
+		pluginSkip   string
+		wantCheckout bool
+	}{
+		{name: "step skips checkout", step: "true"},
+		{name: "step requests checkout", step: "false", wantCheckout: true},
+		{name: "step skip wins over plugin checkout", step: "true", pluginSkip: "false"},
+		{name: "step false preserves plugin skip", step: "false", pluginSkip: "true"},
+		{name: "step false preserves default skip", step: "false", defaultSkip: true},
+		{name: "plugin overrides default skip", step: "false", defaultSkip: true, pluginSkip: "false", wantCheckout: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			worker := New(slog.Default(), nil, nil, Config{
+				Image:                 "buildkite/agent:latest",
+				DefaultCheckoutParams: &config.CheckoutParams{Skip: &test.defaultSkip},
+			})
+			job := &api.AgentJob{Command: "echo hello", Env: map[string]string{"BUILDKITE_SKIP_CHECKOUT": test.step}}
+			if test.pluginSkip != "" {
+				job.Env["BUILDKITE_PLUGINS"] = `[{"github.com/buildkite-plugins/kubernetes-buildkite-plugin":{"checkout":{"skip":` + test.pluginSkip + `}}}]`
+			}
+			inputs, err := worker.ParseJob(job, &api.AgentScheduledJob{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			kjob, err := worker.Build(&corev1.PodSpec{}, false, inputs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := slices.ContainsFunc(kjob.Spec.Template.Spec.Containers, func(c corev1.Container) bool {
+				return c.Name == CheckoutContainerName
+			})
+			if got != test.wantCheckout {
+				t.Errorf("checkout container present = %t, want %t", got, test.wantCheckout)
+			}
+		})
+	}
+}
+
 func TestBuildCheckoutEmptyConfigEnv(t *testing.T) {
 	t.Parallel()
 
