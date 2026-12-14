@@ -502,11 +502,10 @@ func (w *worker) ParseJob(job *api.AgentJob, sjob *api.AgentScheduledJob) (build
 	return parsed, nil
 }
 
-// Build builds a job. The checkout container will be skipped either by passing
-// `true` or if the configuration is configured to skip it.
+// Build builds a job. The caller or step can skip checkout regardless of
+// the Kubernetes plugin and controller defaults.
 func (w *worker) Build(podSpec *corev1.PodSpec, skipCheckout bool, inputs buildInputs) (*batchv1.Job, error) {
-	// If Build was called with skipCheckout == false, then look at the config
-	// and plugin.
+	skipCheckout = skipCheckout || inputs.envMap["BUILDKITE_SKIP_CHECKOUT"] == "true"
 	if !skipCheckout {
 		// Start with the default, if set
 		if co := w.cfg.DefaultCheckoutParams; co != nil && co.Skip != nil {
