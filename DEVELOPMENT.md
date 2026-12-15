@@ -196,6 +196,17 @@ kubectl get -o jsonpath='{.items[*].metadata.name}' jobs | xargs -L1 kubectl del
 At the time of writing, the CI pipeline run in an EKS cluster, `agent-stack-k8s-ci` in the `buildkite-dist` AWS account.
 CI deploys the controller onto `buildkite` namespace in that cluster.
 
+## Updating the Helm values schema
+
+Helm 3.22.2 and 4.3.3 block references to external schema files.
+Use local references such as `#/definitions/io.k8s.api.core.v1.EnvVar` in `charts/agent-stack-k8s/values.schema.json`.
+The top-level `definitions` block is generated. Edit the chart properties directly.
+
+When adding or removing references, run `just update-helm-schema` and commit the updated schema.
+The command downloads the pinned Kubernetes v1.35.0 schema and includes only the definitions the chart uses.
+To change Kubernetes versions, update the commit and version in `utils/helm-schema/main.go` first.
+Run `go test ./utils/helm-schema` and `.buildkite/steps/helm-lint.sh` to check the result offline.
+
 ## Local deployment with Helm
 
 `just deploy` will build the container image using [ko](https://ko.build/) and

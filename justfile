@@ -39,6 +39,9 @@ lint *FLAGS: gomod assertzapper
 generate:
   go generate ./...
 
+update-helm-schema:
+  go run ./utils/helm-schema
+
 # requires $GITHUB_TOKEN to be set to a personal access token with access to the buildkite repository
 get-schema:
   wget --header "Authorization: token $GITHUB_TOKEN" \

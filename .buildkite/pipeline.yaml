@@ -56,10 +56,15 @@ steps:
       - .buildkite/steps/check-code-generation.sh
       - buildkite-agent cache save --name go_mod --name go_build
 
-  - label: ":helm: lint chart"
+  - group: ":helm: validate chart"
     key: helm-lint
-    image: alpine/helm:3.18.3
-    command: helm lint charts/agent-stack-k8s --set agentToken=test --set image=test:latest
+    steps:
+      - label: ":helm: Helm 3"
+        image: alpine/helm:3.22.2
+        command: .buildkite/steps/helm-lint.sh
+      - label: ":helm: Helm 4"
+        image: alpine/helm:4.3.3
+        command: .buildkite/steps/helm-lint.sh
 
   - label: ":docker::buildkite: choose agent image"
     key: agent
