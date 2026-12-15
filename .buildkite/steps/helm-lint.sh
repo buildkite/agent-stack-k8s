@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+helm version --short
+
 chart=charts/agent-stack-k8s
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
