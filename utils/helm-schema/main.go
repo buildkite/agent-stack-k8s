@@ -2,6 +2,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -9,9 +10,11 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 )
 
 const chartPath = "charts/agent-stack-k8s/values.schema.json"
+const checksumPath = "utils/helm-schema/definitions.sha256"
 const source = "https://raw.githubusercontent.com/buildkite/kubernetes-json-schema/2a3d0a751a92b47f1797550f1591ea5f49f331e5/v1.35.0/_definitions.json"
 
 //go:embed values.schema.json
@@ -22,7 +25,8 @@ type schema struct {
 }
 
 func main() {
-	resp, err := http.Get(source)
+	client := http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Get(source)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -34,19 +38,22 @@ func main() {
 	if err := json.NewDecoder(resp.Body).Decode(&upstream); err != nil {
 		log.Fatal(err)
 	}
-	updated, err := refresh(chartSource, upstream.Definitions)
+	updated, checksum, err := refresh(chartSource, upstream.Definitions)
 	if err != nil {
 		log.Fatal(err)
 	}
 	if err := os.WriteFile(chartPath, updated, 0644); err != nil {
 		log.Fatal(err)
 	}
+	if err := os.WriteFile(checksumPath, checksum, 0644); err != nil {
+		log.Fatal(err)
+	}
 }
 
-func refresh(chart []byte, definitions map[string]any) ([]byte, error) {
+func refresh(chart []byte, definitions map[string]any) (updated, checksum []byte, err error) {
 	var root map[string]any
 	if err := json.Unmarshal(chart, &root); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	used := make(map[string]any)
 	var visit func(any) error
@@ -81,13 +88,18 @@ func refresh(chart []byte, definitions map[string]any) ([]byte, error) {
 		return nil
 	}
 	if err := visit(root); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	root["definitions"] = used
+	defs, err := json.Marshal(used)
+	if err != nil {
+		return nil, nil, err
+	}
+	root["definitions"] = json.RawMessage(defs)
 	data, err := json.MarshalIndent(root, "", "  ")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return append(data, '\n'), nil
+	checksum = fmt.Appendf(nil, "# Source: %s\n%x\n", source, sha256.Sum256(defs))
+	return append(data, '\n'), checksum, nil
 }

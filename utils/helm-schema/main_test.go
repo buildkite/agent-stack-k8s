@@ -17,12 +17,19 @@ func TestChartSchema(t *testing.T) {
 	if err := json.Unmarshal(chart, &embedded); err != nil {
 		t.Fatal(err)
 	}
-	got, err := refresh(chartSource, embedded.Definitions)
+	got, checksum, err := refresh(chartSource, embedded.Definitions)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(chart, got) {
 		t.Fatal("chart schema is out of date, run just update-helm-schema")
+	}
+	want, err := os.ReadFile("../../" + checksumPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(checksum, want) {
+		t.Fatal("Kubernetes definitions or pinned source changed, run just update-helm-schema")
 	}
 }
 
@@ -34,7 +41,7 @@ func TestRefresh(t *testing.T) {
 		"C":      map[string]any{"$ref": "#/definitions/A"},
 		"unused": true,
 	}
-	got, err := refresh(chart, defs)
+	got, _, err := refresh(chart, defs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +53,7 @@ func TestRefresh(t *testing.T) {
 	if !reflect.DeepEqual(result.Definitions, want) {
 		t.Fatalf("unexpected definitions: %s", got)
 	}
-	again, err := refresh(chart, defs)
+	again, _, err := refresh(chart, defs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +63,7 @@ func TestRefresh(t *testing.T) {
 
 	for _, ref := range []string{"#/definitions/missing", "https://example.org/schema", "file:///schema"} {
 		defs["C"] = map[string]any{"$ref": ref}
-		if _, err := refresh(chart, defs); err == nil {
+		if _, _, err := refresh(chart, defs); err == nil {
 			t.Errorf("accepted %q", ref)
 		}
 	}
