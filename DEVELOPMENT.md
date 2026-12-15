@@ -199,10 +199,9 @@ CI deploys the controller onto `buildkite` namespace in that cluster.
 ## Updating the Helm values schema
 
 Helm 3.22.2 and 4.3.3 block references to external schema files.
-Use local references such as `#/definitions/io.k8s.api.core.v1.EnvVar` in `charts/agent-stack-k8s/values.schema.json`.
-The top-level `definitions` block is generated. Edit the chart properties directly.
+Edit `utils/helm-schema/values.schema.json` and use local references such as `#/definitions/io.k8s.api.core.v1.EnvVar`.
 
-When adding or removing references, run `just update-helm-schema` and commit the updated schema.
+After each edit, run `just update-helm-schema` and commit both the source and the generated `charts/agent-stack-k8s/values.schema.json`.
 The command downloads the pinned Kubernetes v1.35.0 schema and includes only the definitions the chart uses.
 To change Kubernetes versions, update the commit and version in `utils/helm-schema/main.go` first.
 Run `go test ./utils/helm-schema` and `.buildkite/steps/helm-lint.sh` to check the result offline.

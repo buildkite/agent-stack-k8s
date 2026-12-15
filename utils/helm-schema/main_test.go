@@ -17,17 +17,17 @@ func TestChartSchema(t *testing.T) {
 	if err := json.Unmarshal(chart, &embedded); err != nil {
 		t.Fatal(err)
 	}
-	got, err := refresh(chart, embedded.Definitions)
+	got, err := refresh(chartSource, embedded.Definitions)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(chart, got) {
-		t.Fatal("unexpected or stale definitions, run just update-helm-schema")
+		t.Fatal("chart schema is out of date, run just update-helm-schema")
 	}
 }
 
 func TestRefresh(t *testing.T) {
-	chart := []byte(`{"allOf":[{"$ref":"#/definitions/A"},{"$ref":"#/definitions/B"}],"definitions": {"obsolete":true}}`)
+	chart := []byte(`{"allOf":[{"$ref":"#/definitions/A"},{"$ref":"#/definitions/B"}]}`)
 	defs := map[string]any{
 		"A":      map[string]any{"$ref": "#/definitions/C"},
 		"B":      map[string]any{"$ref": "#/definitions/C"},
@@ -46,12 +46,12 @@ func TestRefresh(t *testing.T) {
 	if !reflect.DeepEqual(result.Definitions, want) {
 		t.Fatalf("unexpected definitions: %s", got)
 	}
-	again, err := refresh(got, defs)
+	again, err := refresh(chart, defs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got, again) {
-		t.Fatal("refresh changed its own output")
+		t.Fatal("refresh produced different output for the same input")
 	}
 
 	for _, ref := range []string{"#/definitions/missing", "https://example.org/schema", "file:///schema"} {

@@ -1,8 +1,8 @@
-// Command helm-schema refreshes the Kubernetes definitions embedded in the Helm chart.
+// Command helm-schema generates the Helm values schema with local Kubernetes definitions.
 package main
 
 import (
-	"bytes"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -14,15 +14,14 @@ import (
 const chartPath = "charts/agent-stack-k8s/values.schema.json"
 const source = "https://raw.githubusercontent.com/buildkite/kubernetes-json-schema/2a3d0a751a92b47f1797550f1591ea5f49f331e5/v1.35.0/_definitions.json"
 
+//go:embed values.schema.json
+var chartSource []byte
+
 type schema struct {
 	Definitions map[string]any `json:"definitions"`
 }
 
 func main() {
-	chart, err := os.ReadFile(chartPath)
-	if err != nil {
-		log.Fatal(err)
-	}
 	resp, err := http.Get(source)
 	if err != nil {
 		log.Fatal(err)
@@ -35,7 +34,7 @@ func main() {
 	if err := json.NewDecoder(resp.Body).Decode(&upstream); err != nil {
 		log.Fatal(err)
 	}
-	updated, err := refresh(chart, upstream.Definitions)
+	updated, err := refresh(chartSource, upstream.Definitions)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -49,7 +48,6 @@ func refresh(chart []byte, definitions map[string]any) ([]byte, error) {
 	if err := json.Unmarshal(chart, &root); err != nil {
 		return nil, err
 	}
-	delete(root, "definitions")
 	used := make(map[string]any)
 	var visit func(any) error
 	visit = func(node any) error {
@@ -86,21 +84,10 @@ func refresh(chart []byte, definitions map[string]any) ([]byte, error) {
 		return nil, err
 	}
 
-	// Replace only the generated object to preserve the hand-written schema's formatting.
-	var old struct {
-		Definitions json.RawMessage `json:"definitions"`
-	}
-	if err := json.Unmarshal(chart, &old); err != nil {
-		return nil, err
-	}
-	block, err := json.MarshalIndent(used, "  ", "  ")
+	root["definitions"] = used
+	data, err := json.MarshalIndent(root, "", "  ")
 	if err != nil {
 		return nil, err
 	}
-	prefix := []byte(`"definitions": `)
-	before, after, ok := bytes.Cut(chart, append(prefix, old.Definitions...))
-	if !ok {
-		return nil, fmt.Errorf("expected a top-level %sobject", prefix)
-	}
-	return bytes.Join([][]byte{before, prefix, block, after}, nil), nil
+	return append(data, '\n'), nil
 }
