@@ -1,0 +1,880 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "default": {},
+  "title": "Root Schema",
+  "required": ["agentToken", "image", "config"],
+  "properties": {
+    "agentToken": {
+      "type": "string",
+      "default": "",
+      "minLength": 0,
+      "title": "The agent token",
+      "examples": [""]
+    },
+    "graphqlToken": {
+      "type": "string",
+      "default": "",
+      "deprecated": true,
+      "title": "Deprecated as of v0.28 - The GraphQL token is no longer needed"
+    },
+    "agentStackSecret": {
+      "type": "string",
+      "default": "",
+      "minLength": 0,
+      "title": "If an external secret is provided for the agent stack, set its name here",
+      "examples": ["agent-stack-secret"]
+    },
+    "image": {
+      "type": "string",
+      "default": "ghcr.io/buildkite/agent-stack-k8s/controller:latest",
+      "title": "The image for the agent-stack-k8s controller",
+      "examples": ["ghcr.io/buildkite/agent-stack-k8s/controller:latest"]
+    },
+    "monitoring": {
+      "type": "object",
+      "title": "Monitoring-related properties",
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "default": "",
+          "title": "Namespace to install monitoring resources into; some Prometheus Operator deployments only scan a particular namespace for monitoring resources such as PodMonitor and ServiceMonitor. By default the same namespace as the agent-stack-k8s controller is used.",
+          "examples": ["monitoring", "prometheus"]
+        },
+        "deployGrafanaDashboard": {
+          "type": "boolean",
+          "default": false,
+          "title": "When enabled, installs a Grafana dashboard definition (as a ConfigMap)"
+        },
+        "podMonitor": {
+          "type": "object",
+          "title": "PodMonitor resource properties",
+          "properties": {
+            "deploy": {
+              "type": "boolean",
+              "default": false,
+              "title": "When enabled, installs a PodMonitor resource (https://prometheus-operator.dev/docs/api-reference/api/#monitoring.coreos.com/v1.PodMonitor) configured to scrape the controller pod metrics. Note this requires the Prometheus port on the controller to be enabled (see config.prometheus-port). Ensure that the Prometheus Operator CRDs are installed before enabling this option."
+            },
+            "scrapeInterval": {
+              "type": "string",
+              "default": "",
+              "title": "A duration string that overrides the Prometheus scrape interval for this PodMonitor specifically",
+              "examples": ["1s", "5s", "10s", "15s"]
+            }
+          }
+        }
+      }
+    },
+    "nameOverride": {
+      "type": "string",
+      "default": "",
+      "minLength": 0,
+      "title": "The chart's overridden name",
+      "examples": ["agent-stack-k8s-blue"]
+    },
+    "fullnameOverride": {
+      "type": "string",
+      "default": "",
+      "minLength": 0,
+      "title": "The chart's overridden full name",
+      "examples": ["agent-stack-k8s-green"]
+    },
+    "controllerEnv": {
+      "type": "array",
+      "default": [],
+      "title": "K8s EnvVar environment variables to add to the agent-stack-k8s controller container",
+      "items": {
+        "$ref": "#/definitions/io.k8s.api.core.v1.EnvVar"
+      }
+    },
+    "nodeSelector": {
+      "type": "object",
+      "default": {},
+      "title": "The nodeSelector Schema",
+      "examples": [
+        {
+          "kubernetes.io/arch": "amd64"
+        }
+      ]
+    },
+    "tolerations": {
+      "type": "array",
+      "default": [],
+      "title": "The tolerations Schema",
+      "examples": [
+        {
+          "key": "buildkite",
+          "operator": "Equal",
+          "value": "true",
+          "effect": "NoSchedule"
+        }
+      ]
+    },
+    "labels": {
+      "type": "object",
+      "default": {},
+      "title": "The labels Schema",
+      "description": "label app is reserved, user input label app is not allowed",
+      "not": {
+        "required": ["app"]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "default": ""
+      },
+      "example": [
+        {
+          "user": "name",
+          "project": "project"
+        }
+      ]
+    },
+    "annotations": {
+      "type": "object",
+      "default": {},
+      "title": "The annotations Schema",
+      "additionalProperties": {
+        "type": "string",
+        "default": ""
+      },
+      "example": [
+        {
+          "kubernetes.io/description": "Agent Stack K8s Controller",
+          "prometheus.io/scrape": "true"
+        }
+      ]
+    },
+    "secretsMetadata": {
+      "type": "object",
+      "default": {},
+      "title": "The secretsmetadata Schema",
+      "description": "secret name and namespace are reserved, user input secret name and namespace are not allowed",
+      "not": {
+        "required": ["name", "namespace"]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "default": {}
+      },
+      "example": [
+        {
+          "annotations": {
+            "strategy.spinnaker.io/versioned": ""
+          }
+        }
+      ]
+    },
+    "serviceAccountMetadata": {
+      "type": "object",
+      "default": {},
+      "title": "The serviceaccountmetadata Schema",
+      "description": "serviceaccount name and namespace are reserved, user input serviceaccount name and namespace are not allowed",
+      "not": {
+        "required": ["name", "namespace"]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "default": {}
+      },
+      "example": [
+        {
+          "annotations": {
+            "eks.amazonaws.com/role-arn": "my-service-role"
+          }
+        }
+      ]
+    },
+    "resources": {
+      "type": "object",
+      "default": {},
+      "title": "The resources Schema",
+      "properties": {
+        "requests": {
+          "type": "object",
+          "default": {},
+          "title": "The requests Schema",
+          "properties": {
+            "cpu": {
+              "type": ["string", "number"]
+            },
+            "memory": {
+              "type": ["string", "number"]
+            }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "default": {},
+          "title": "The limits Schema",
+          "properties": {
+            "cpu": {
+              "type": ["string", "number"]
+            },
+            "memory": {
+              "type": ["string", "number"]
+            }
+          }
+        }
+      },
+      "examples": [
+        {
+          "requests": {
+            "cpu": "100m",
+            "memory": "100Mi"
+          },
+          "limits": {
+            "memory": "100Mi"
+          }
+        }
+      ]
+    },
+    "config": {
+      "type": "object",
+      "default": {},
+      "title": "The config Schema",
+      "required": [],
+      "properties": {
+        "graphql-endpoint": {
+          "type": "string",
+          "default": "",
+          "deprecated": true,
+          "title": "Deprecated as of v0.28 - The GraphQL endpoint URL is no longer used"
+        },
+        "image": {
+          "type": "string",
+          "default": "",
+          "title": "The container image used to obtain buildkite-agent, and for running commands without any k8s-specific configuration. The default for each release of agent-stack-k8s is set to a version tag of ghcr.io/buildkite/agent matching agent-stack-k8s's go.mod file",
+          "examples": [""]
+        },
+        "debug": {
+          "type": "boolean",
+          "default": false,
+          "title": "The debug Schema",
+          "examples": [false]
+        },
+        "job-ttl": {
+          "type": "string",
+          "default": "",
+          "title": "The job-ttl Schema",
+          "examples": [""]
+        },
+        "job-prefix": {
+          "type": "string",
+          "default": "buildkite-",
+          "title": "The prefix to use when creating Kubernetes job names",
+          "examples": ["kubekite-", "buildkube-"]
+        },
+        "job-active-deadline-seconds": {
+          "type": "integer",
+          "default": 21600,
+          "title": "The maximum number of seconds a kubernetes job is allowed to run before terminating all pods and failing the job",
+          "examples": [43200, 86400]
+        },
+        "default-termination-grace-period-seconds": {
+          "type": "integer",
+          "default": 60,
+          "title": "The maximum number of seconds a pod will run after being told to terminate, if not otherwise set by podSpec",
+          "examples": [30, 60, 90]
+        },
+        "max-in-flight": {
+          "type": "integer",
+          "default": 25,
+          "title": "Sets an upper limit on the number of Kubernetes jobs that the controller will run",
+          "examples": [100]
+        },
+        "poll-interval": {
+          "type": "string",
+          "default": "1s",
+          "title": "Interval between polling Buildkite for jobs. Values below 1 second will be ignored and 1 second will be used instead",
+          "examples": ["1s", "1m"]
+        },
+        "job-creation-concurrency": {
+          "type": "integer",
+          "default": 25,
+          "title": "Sets a limit on the number of Kubernetes jobs that will be attempted to be created simultaneously in parallel",
+          "examples": [1, 2, 5, 10]
+        },
+        "tags": {
+          "type": "array",
+          "default": [],
+          "title": "Buildkite agent tags used for acquiring jobs. If you don't specify a queue tag, it will listen to the default queue.",
+          "items": {
+            "type": "string"
+          },
+          "examples": [["queue=kubernetes"]]
+        },
+        "additional-redacted-vars": {
+          "type": "array",
+          "default": [],
+          "title": "Additional environment variables to redact values from logs",
+          "items": {
+            "type": "string"
+          },
+          "examples": [["SECRET_RECIPE"]]
+        },
+        "image-pull-backoff-grace-period": {
+          "type": "string",
+          "default": "30s",
+          "title": "Duration after starting a pod that the controller will wait before considering cancelling a job due to ImagePullBackOff (e.g. when the podSpec specifies container images that cannot be pulled). Must be a Go duration string",
+          "examples": ["60s"]
+        },
+        "pod-pending-timeout": {
+          "type": "string",
+          "default": "15m",
+          "title": "Duration after a pod enters Pending state that the controller will wait before failing the corresponding Buildkite job and forcefully deleting the pod. Must be a Go duration string",
+          "examples": ["5m", "10m", "15m"]
+        },
+        "k8s-client-rate-limiter-qps": {
+          "type": "integer",
+          "default": 10,
+          "title": "QPS indicates the number of queries per second from this client to the Kubernetes API, once the number of queries defined for Burst has been exhausted. Used together with k8s-client-rate-limiter-burst.",
+          "examples": [20, 30, 50]
+        },
+        "k8s-client-rate-limiter-burst": {
+          "type": "integer",
+          "default": 20,
+          "title": "Maximum number of queries allowed before throttling requests (via QPS) to the Kubernetes API. Used together with k8s-client-rate-limiter-qps.",
+          "examples": [30, 50, 100]
+        },
+        "job-cancel-checker-poll-interval": {
+          "type": "string",
+          "default": "5s",
+          "title": "Controls the interval between job state queries while a pod is still Pending. Must be a Go duration string",
+          "examples": ["10s"]
+        },
+        "prohibit-kubernetes-plugin": {
+          "type": "boolean",
+          "default": false,
+          "title": "Causes the controller to prohibit the kubernetes plugin specified within jobs (pipeline YAML) - enabling this causes jobs with a kubernetes plugin to fail, preventing the pipeline YAML from having any influence over the podSpec",
+          "examples": [true]
+        },
+        "enable-queue-pause": {
+          "type": "boolean",
+          "default": false,
+          "title": "Allow controller to pause processing the jobs when queue is paused on Buildkite",
+          "examples": [false]
+        },
+        "enable-completion-watcher": {
+          "type": "boolean",
+          "default": true,
+          "title": "Runs an extra loop that checks for and terminates pods that are still running but with a terminated agent container",
+          "examples": [false, true]
+        },
+        "enable-job-acquisition-tokens": {
+          "type": "boolean",
+          "default": true,
+          "title": "Issue a job-scoped acquisition token immediately before scheduling each job",
+          "examples": [false, true]
+        },
+        "prometheus-port": {
+          "type": "integer",
+          "default": 9216,
+          "minimum": 0,
+          "maximum": 65535,
+          "title": "Bind port to expose Prometheus /metrics; 0 disables it"
+        },
+        "reservation-expiry-seconds": {
+          "type": "integer",
+          "default": 900,
+          "minimum": 0,
+          "maximum": 3600,
+          "title": "How long (in seconds) a job reservation is held while waiting for Kubernetes infrastructure to be ready. Defaults to 900 (15 minutes). Maximum 3600 (1 hour)."
+        },
+        "capacity-gate": {
+          "type": "object",
+          "title": "Admit a job only while a ready node has room for its pod, counting every pod bound to those nodes and Buildkite job pods waiting for one. Declined jobs stay unreserved for other stacks. The chart grants the controller cluster-wide read access to pods and nodes when this is set; without it the controller exits after 2 minutes.",
+          "additionalProperties": false,
+          "required": ["cpu", "memory"],
+          "properties": {
+            "cpu": {
+              "type": "string",
+              "title": "Total CPU request of one job pod, e.g. 3000m",
+              "examples": ["3000m"]
+            },
+            "memory": {
+              "type": "string",
+              "title": "Total memory request of one job pod, e.g. 6Gi",
+              "examples": ["6Gi"]
+            },
+            "node-selector": {
+              "type": "object",
+              "title": "Only count nodes with these labels",
+              "additionalProperties": { "type": "string" }
+            }
+          }
+        },
+        "allow-pod-spec-patch-unsafe-command-modification": {
+          "type": "boolean",
+          "default": false,
+          "title": "Permits PodSpecPatch to modify the command or args fields of containers. See the warning in the README before enabling this option",
+          "examples": [false]
+        },
+        "workspaceVolume": {
+          "$ref": "#/definitions/io.k8s.api.core.v1.Volume"
+        },
+        "workspace-mount-sub-path-expr": {
+          "type": "string",
+          "default": "",
+          "title": "When set, applied as `subPathExpr` to every /workspace VolumeMount the controller creates, so a shared workspace volume can be sliced into per-pod subdirectories. Typically `$(POD_NAME)`; the controller supplies POD_NAME from metadata.name via the downward API unless the container already defines it.",
+          "examples": ["", "$(POD_NAME)"]
+        },
+        "agent-config": {
+          "type": "object",
+          "default": null,
+          "title": "Agent configuration",
+          "properties": {
+            "endpoint": {
+              "type": "string",
+              "default": "",
+              "title": "The Agent REST API endpoint URL",
+              "examples": [""]
+            },
+            "no-http2": {
+              "type": "boolean",
+              "default": false,
+              "title": "Disables HTTP/2 within the agent"
+            },
+            "experiment": {
+              "type": "array",
+              "default": [],
+              "items": {
+                "type": "string"
+              }
+            },
+            "shell": {
+              "type": "string",
+              "default": "/bin/sh -ec",
+              "title": "Shell used by the agent to execute commands"
+            },
+            "no-color": {
+              "type": "boolean"
+            },
+            "strict-single-hooks": {
+              "type": "boolean"
+            },
+            "no-multipart-artifact-upload": {
+              "type": "boolean"
+            },
+            "opentelemetry-tracing": {
+              "type": "boolean"
+            },
+            "telemetry-service-name": {
+              "type": "string"
+            },
+            "disable-warnings-for": {
+              "type": "array",
+              "default": [],
+              "items": {
+                "type": "string"
+              }
+            },
+            "no-pty": {
+              "type": "boolean"
+            },
+            "no-command-eval": {
+              "type": "boolean"
+            },
+            "no-local-hooks": {
+              "type": "boolean"
+            },
+            "no-plugins": {
+              "type": "boolean"
+            },
+            "plugin-validation": {
+              "type": "boolean"
+            },
+            "hooks-path": {
+              "type": "string"
+            },
+            "additional-hooks-paths": {
+              "type": "array",
+              "default": [],
+              "title": "Additional hook directories already present in agent and bootstrap containers",
+              "items": {
+                "type": "string"
+              },
+              "examples": [
+                ["/buildkite/baked-in-hooks"],
+                ["/opt/buildkite/hooks", "/usr/local/share/buildkite/hooks"]
+              ]
+            },
+            "additional-hooks": {
+              "type": "array",
+              "default": [],
+              "title": "Additional hook directories to mount into agent, checkout, and command containers",
+              "items": {
+                "type": "object",
+                "required": ["path", "volume"],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "volume": {
+                    "$ref": "#/definitions/io.k8s.api.core.v1.Volume"
+                  }
+                }
+              }
+            },
+            "plugins-path": {
+              "type": "string"
+            },
+            "hooksVolume": {
+              "$ref": "#/definitions/io.k8s.api.core.v1.Volume"
+            },
+            "pluginsVolume": {
+              "$ref": "#/definitions/io.k8s.api.core.v1.Volume"
+            },
+            "debug-signing": {
+              "type": "boolean"
+            },
+            "git-skip-fetch-existing-commits": {
+              "type": "boolean"
+            },
+            "container-start-timeout": {
+              "type": "string",
+              "title": "Timeout for waiting for all containers to start in a pod (e.g. 5m, 10m)"
+            },
+            "signing-jwks-file": {
+              "type": "string"
+            },
+            "signing-jwks-key-id": {
+              "type": "string"
+            },
+            "signingJWKSVolume": {
+              "$ref": "#/definitions/io.k8s.api.core.v1.Volume"
+            },
+            "signing-aws-kms-key": {
+              "type": "string",
+              "title": "AWS KMS key ID or alias used to sign and verify pipelines"
+            },
+            "signing-gcp-kms-key": {
+              "type": "string",
+              "title": "GCP KMS key version resource name used to sign and verify pipelines"
+            },
+            "verification-jwks-file": {
+              "type": "string"
+            },
+            "verification-failure-behavior": {
+              "type": "string"
+            },
+            "verificationJWKSVolume": {
+              "$ref": "#/definitions/io.k8s.api.core.v1.Volume"
+            }
+          }
+        },
+        "default-checkout-params": {
+          "type": "object",
+          "default": null,
+          "title": "Default parameters for checkout containers",
+          "properties": {
+            "skip": {
+              "type": "boolean",
+              "default": null,
+              "title": "If true, skips building and running checkout containers"
+            },
+            "cleanFlags": {
+              "type": "string",
+              "default": null,
+              "title": "If set, appends the BUILDKITE_GIT_CLEAN_FLAGS variable"
+            },
+            "cloneFlags": {
+              "type": "string",
+              "default": null,
+              "title": "If set, appends the BUILDKITE_GIT_CLONE_FLAGS variable"
+            },
+            "fetchFlags": {
+              "type": "string",
+              "default": null,
+              "title": "If set, appends the BUILDKITE_GIT_FETCH_FLAGS variable"
+            },
+            "noSubmodules": {
+              "type": "boolean",
+              "default": null,
+              "title": "If set, disables submodule support"
+            },
+            "submoduleCloneConfig": {
+              "type": "array",
+              "default": [],
+              "title": "Key=value config options passed to git submodule clone"
+            },
+            "gitMirrors": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "default": null
+                },
+                "volume": {
+                  "$ref": "#/definitions/io.k8s.api.core.v1.Volume"
+                },
+                "cloneFlags": {
+                  "type": "string",
+                  "default": null
+                },
+                "lockTimeout": {
+                  "type": "integer",
+                  "default": null
+                },
+                "skipUpdate": {
+                  "type": "boolean",
+                  "default": null
+                }
+              }
+            },
+            "gitCredentialsSecret": {
+              "$ref": "#/definitions/io.k8s.api.core.v1.SecretVolumeSource"
+            },
+            "envFrom": {
+              "type": "array",
+              "default": [],
+              "title": "k8s envFrom sources to add",
+              "items": {
+                "$ref": "#/definitions/io.k8s.api.core.v1.EnvFromSource"
+              }
+            },
+            "extraVolumeMounts": {
+              "type": "array",
+              "default": [],
+              "title": "extra volumes to mount to all checkout containers",
+              "items": {
+                "$ref": "#/definitions/io.k8s.api.core.v1.VolumeMount"
+              }
+            }
+          }
+        },
+        "default-command-params": {
+          "type": "object",
+          "default": null,
+          "title": "Default parameters for command containers",
+          "properties": {
+            "interposer": {
+              "type": "string",
+              "default": "",
+              "title": "Changes the interpretation of podSpec/command and podSpec/args",
+              "examples": ["buildkite", "vector", "legacy"]
+            },
+            "envFrom": {
+              "type": "array",
+              "default": [],
+              "title": "k8s envFrom sources to add",
+              "items": {
+                "$ref": "#/definitions/io.k8s.api.core.v1.EnvFromSource"
+              }
+            },
+            "extraVolumeMounts": {
+              "type": "array",
+              "default": [],
+              "title": "extra volumes to mount to all command containers",
+              "items": {
+                "$ref": "#/definitions/io.k8s.api.core.v1.VolumeMount"
+              }
+            }
+          }
+        },
+        "default-sidecar-params": {
+          "type": "object",
+          "default": null,
+          "title": "Default parameters for sidecar containers",
+          "properties": {
+            "envFrom": {
+              "type": "array",
+              "default": [],
+              "title": "k8s envFrom sources to add",
+              "items": {
+                "$ref": "#/definitions/io.k8s.api.core.v1.EnvFromSource"
+              }
+            },
+            "extraVolumeMounts": {
+              "type": "array",
+              "default": [],
+              "title": "extra volumes to mount to all sidecar containers",
+              "items": {
+                "$ref": "#/definitions/io.k8s.api.core.v1.VolumeMount"
+              }
+            }
+          }
+        },
+        "default-metadata": {
+          "type": "object",
+          "default": null,
+          "title": "Default metadata (labels, annotations) for jobs",
+          "properties": {
+            "labels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "title": "Default labels to apply to jobs. Note the constraints on label names: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/#syntax-and-character-set"
+            },
+            "annotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "title": "Default annotations to apply to jobs. Note the constraints on annotation names: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/#syntax-and-character-set"
+            }
+          }
+        },
+        "skip-image-check-containers": {
+          "type": "boolean",
+          "description": "Disable and skip all imagecheck-* init containers",
+          "default": false,
+          "examples": [true]
+        },
+        "image-check-container-cpu-limit": {
+          "type": "string",
+          "description": "Configures the CPU resource limits for all imagecheck-* containers",
+          "default": "200m",
+          "examples": ["500m", "1", "2000m"]
+        },
+        "image-check-container-memory-limit": {
+          "type": "string",
+          "description": "Configures the memory resource limits for all imagecheck-* containers",
+          "default": "128Mi",
+          "examples": ["1Gi", "512Mi"]
+        },
+        "default-image-pull-policy": {
+          "type": "string",
+          "description": "Configures a default image pull policy for containers that do not specify a pull policy, or containers created by the stack itself",
+          "default": "",
+          "examples": ["Always", "IfNotPresent", "Never", ""]
+        },
+        "default-image-check-pull-policy": {
+          "type": "string",
+          "description": "Configures a default image pull policy for image-check init containers, used if an image pull policy is not set for the corresponding container in a podSpec or podSpecPatch",
+          "default": "",
+          "examples": ["Always", "IfNotPresent", "Never", ""]
+        },
+        "pod-spec-patch": {
+          "$ref": "#/definitions/io.k8s.api.core.v1.PodSpec"
+        },
+        "graphql-results-limit": {
+          "deprecated": true,
+          "type": "integer",
+          "title": "Deprecated as of v0.28 - use pagination-page-size"
+        },
+        "pagination-page-size": {
+          "type": "integer",
+          "default": 1000,
+          "minimum": 1,
+          "maximum": 1000,
+          "title": "Sets the maximum number of Jobs per page when retrieving Buildkite Jobs to be Scheduled"
+        },
+        "pagination-depth-limit": {
+          "type": "integer",
+          "default": 2,
+          "minimum": 1,
+          "maximum": 20,
+          "title": "Sets the maximum number of pages when retrieving Buildkite Jobs to be Scheduled. Increasing this value will increase the number of requests made to the Buildkite API and number of Jobs to be scheduled on the Kubernetes Cluster."
+        },
+        "query-reset-interval": {
+          "type": "string",
+          "default": "10s",
+          "title": "Controls the interval between pagination cursor resets. Increasing this value will increase the number of jobs to be scheduled but also delay picking up any jobs that were missed from the start of the query."
+        },
+        "work-queue-limit": {
+          "type": "integer",
+          "default": 1000000,
+          "minimum": 1,
+          "title": "Sets the maximum number of Jobs the controller will hold in the work queue."
+        },
+        "resource-classes": {
+          "type": "object",
+          "default": null,
+          "title": "Resource classes",
+          "description": "Define reusable resource configurations that can be applied to jobs based on the resource_class agent tag.",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "$ref": "#/definitions/io.k8s.api.core.v1.ResourceRequirements"
+              },
+              "podResource": {
+                "$ref": "#/definitions/io.k8s.api.core.v1.ResourceRequirements"
+              },
+              "nodeSelector": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "examples": [
+            {
+              "xs": {
+                "resource": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "128Mi"
+                  },
+                  "limits": {
+                    "cpu": "200m",
+                    "memory": "256Mi"
+                  }
+                }
+              },
+              "gpu": {
+                "resource": {
+                  "requests": {
+                    "nvidia.com/gpu": "1",
+                    "cpu": "1000m",
+                    "memory": "2Gi"
+                  },
+                  "limits": {
+                    "nvidia.com/gpu": "1",
+                    "cpu": "2000m",
+                    "memory": "4Gi"
+                  }
+                },
+                "nodeSelector": {
+                  "accelerator": "nvidia-tesla-k80"
+                }
+              },
+              "spot": {
+                "nodeSelector": {
+                  "node-type": "spot",
+                  "instance-type": "large"
+                }
+              }
+            }
+          ]
+        },
+        "default-resource-class-name": {
+          "type": "string",
+          "default": "",
+          "title": "Default resource class name",
+          "description": "The name of a resource class (defined in resource-classes) to apply by default to jobs that do not specify a resource_class agent tag.",
+          "examples": ["xs", "spot"]
+        }
+      },
+      "examples": [
+        {
+          "image": "",
+          "debug": false,
+          "job-ttl": "5m",
+          "poll-interval": "5s",
+          "max-in-flight": 100,
+          "tags": []
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "agentToken": "",
+      "graphqlToken": "",
+      "image": "ghcr.io/buildkite/agent-stack-k8s/controller:latest",
+      "nodeSelector": {},
+      "config": {
+        "image": "",
+        "debug": false,
+        "jobTTL": "",
+        "maxInFlight": 100,
+        "pollInterval": "5s",
+        "tags": []
+      }
+    }
+  ]
+}

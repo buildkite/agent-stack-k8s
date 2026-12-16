@@ -196,6 +196,39 @@ kubectl get -o jsonpath='{.items[*].metadata.name}' jobs | xargs -L1 kubectl del
 At the time of writing, the CI pipeline run in an EKS cluster, `agent-stack-k8s-ci` in the `buildkite-dist` AWS account.
 CI deploys the controller onto `buildkite` namespace in that cluster.
 
+## Updating the Helm values schema
+
+Helm [blocks references to external schema files](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq).
+The chart embeds only the Kubernetes definitions it needs so Helm can validate values offline.
+
+### Editing chart properties
+
+Edit [the source schema](utils/helm-schema/values.schema.json).
+Use local references such as `#/definitions/io.k8s.api.core.v1.EnvVar` for Kubernetes types.
+Then [regenerate and validate the chart schema](#regenerating-and-validating-the-chart-schema).
+
+### Upgrading the Kubernetes schema
+
+1. Find the target version in [buildkite/kubernetes-json-schema](https://github.com/buildkite/kubernetes-json-schema) and confirm its directory contains `_definitions.json`.
+1. Update the `source` URL in [the generator](utils/helm-schema/main.go) with the version directory and the full SHA of a commit that contains it. Pin the commit so future runs fetch the same definitions.
+1. [Regenerate and validate the chart schema](#regenerating-and-validating-the-chart-schema). Review changes to supported properties, required fields, and validation rules that could affect existing values.
+
+### Regenerating and validating the chart schema
+
+From the repository root, run:
+
+```bash
+just update-helm-schema
+go test ./utils/helm-schema
+.buildkite/steps/helm-lint.sh
+```
+
+The first command downloads the pinned Kubernetes schema. The tests check the generated schema and checksum offline.
+The Helm script lints the chart and checks that the packaged chart accepts valid values and rejects an invalid environment variable.
+
+Commit your source changes together with any changes to `charts/agent-stack-k8s/values.schema.json` and `utils/helm-schema/definitions.sha256`.
+Don't edit either generated file by hand.
+
 ## Local deployment with Helm
 
 `just deploy` will build the container image using [ko](https://ko.build/) and
