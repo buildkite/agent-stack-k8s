@@ -196,6 +196,7 @@ func Run(ctx context.Context, logger *slog.Logger, k8sClient kubernetes.Interfac
 		TagMap:               agentTags,
 		PaginationPageSize:   cfg.PaginationPageSize,
 		PaginationDepthLimit: cfg.PaginationDepthLimit,
+		QueryResetInterval:   cfg.QueryResetInterval,
 	})
 	if err != nil {
 		logger.Error("failed to create monitor", "error", err)
