@@ -109,7 +109,7 @@ And then run the following example.
 just run
 ```
 
-Or if you want the local controller to poll jobs from a partituclar queue.
+Or if you want the local controller to poll jobs from a particular queue.
 
 ```bash
 just run --tags 'queue=some-queue'

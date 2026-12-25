@@ -85,7 +85,7 @@ func (d *Deduper) Handle(ctx context.Context, job *api.AgentScheduledJob) error 
 	jobsMarkedRunningCounter.WithLabelValues("Handle").Inc()
 
 	// Not a duplicate: pass to the next handler, which could be either the
-	// limiter or the scheudler.
+	// limiter or the scheduler.
 	d.logger.Debug("passing job to next handler",
 		"handler", reflect.TypeOf(d.handler),
 		"job-uuid", job.ID,
