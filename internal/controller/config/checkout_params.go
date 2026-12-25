@@ -22,11 +22,11 @@ type CheckoutParams struct {
 	ExtraVolumeMounts    []corev1.VolumeMount       `json:"extraVolumeMounts,omitempty"`
 }
 
-// ApplyToAgentStart send checkout params's env variables to Agent container
-// Agent container will propogate these env variables to command and other containers when they do
+// ApplyToAgentStart sends checkout params' env variables to Agent container
+// Agent container will propagate these env variables to command and other containers when they do
 // `kubernetes-bootstrap`.
 // NOTE:
-// It's worthnoting that only some checkout params get passed in this way, many other params are still applied directly
+// It's worth noting that only some checkout params get passed in this way, many other params are still applied directly
 // to checkout container.
 // Basically any k8s construct needs to be passed directly to checkout container
 func (co *CheckoutParams) ApplyToAgentStart(ctr *corev1.Container) {

@@ -38,7 +38,7 @@ type cancelTarget struct {
 }
 
 // BatchBuildkiteJobChecker monitors Buildkite jobs for cancellation state changes.
-// Unlike the old legacy BuildkiteJobChecker, this checker check all pending jobs together,
+// Unlike the old legacy BuildkiteJobChecker, this checker checks all pending jobs together,
 // relying on the new Stack API.
 type BatchBuildkiteJobChecker struct {
 	logger      *slog.Logger
@@ -71,7 +71,7 @@ func NewBatchBuildkiteJobChecker(
 	return c
 }
 
-// StartChecking starts a gorouting loop to periodically check job states for all jobs that it manages.
+// StartChecking starts a goroutine loop to periodically check job states for all jobs that it manages.
 func (c *BatchBuildkiteJobChecker) StartChecking(ctx context.Context) {
 	go c.batchChecker(ctx)
 }
