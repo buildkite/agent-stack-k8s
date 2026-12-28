@@ -35,7 +35,7 @@ func TestCancelCheckerMissingResource(t *testing.T) {
 			checker.checkingJobs[id] = target
 
 			// A delete event can be delayed or lost; NotFound must also end
-			// cancellation checks rather than requeueing the same DELETE forever.
+			// cancellation checks rather than requeuing the same DELETE forever.
 			checker.handleJobState(t.Context(), id.String(), api.JobStateCanceled, target)
 
 			if got := checker.GetActiveCheckCount(); got != 0 {
