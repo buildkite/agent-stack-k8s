@@ -181,7 +181,7 @@ func (a *AgentConfig) ApplyToAgentStart(ctr *corev1.Container) {
 
 	if !a.hasVerificationKey() && a.VerificationFailureBehavior == nil {
 		// The agent defaults to "block", but this makes it slightly harder to
-		// incremenetally adopt signed pipelines because signatures can be added
+		// incrementally adopt signed pipelines because signatures can be added
 		// from differently configured agents, but "block" mode means the agent
 		// rejects jobs with secrets if the key is missing.
 		// KMS keys are also used for verification, so they count as a key.

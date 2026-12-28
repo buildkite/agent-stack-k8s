@@ -48,7 +48,7 @@ tags:
 # preventing the pipeline YAML from having any influence over the podSpec
 prohibit-kubernetes-plugin: true
 
-# The workspace volume can be overriden from its default (an emptyDir named
+# The workspace volume can be overridden from its default (an emptyDir named
 # 'workspace').
 workspace-volume:
   name: workspace-2-the-reckoning

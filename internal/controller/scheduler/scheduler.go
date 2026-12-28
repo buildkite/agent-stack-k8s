@@ -1085,7 +1085,7 @@ func PatchPodSpec(original *corev1.PodSpec, patch *corev1.PodSpec, cmdParams *co
 			continue
 		}
 
-		// Some modification is occuring.
+		// Some modification is occurring.
 		// What we prevent vs what we fix up depends on the type of container.
 		//
 		// Containers added by the scheduler: prevent command modification
@@ -1125,7 +1125,7 @@ func PatchPodSpec(original *corev1.PodSpec, patch *corev1.PodSpec, cmdParams *co
 			continue
 		}
 
-		// Some modification is occuring.
+		// Some modification is occurring.
 		// What we prevent vs what we fix up depends on the type of container.
 
 		// Agent, checkout: prevent command modification entirely.

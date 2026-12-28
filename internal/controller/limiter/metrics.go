@@ -13,7 +13,7 @@ const (
 )
 
 var (
-	// These callbacks are overriden by New.
+	// These callbacks are overridden by New.
 	// The mutex is required to prevent data races during parallelised
 	// tests. Note, though, that calling New multiple times in parallel
 	// still makes the metrics totally unreliable.

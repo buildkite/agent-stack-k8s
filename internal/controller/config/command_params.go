@@ -84,7 +84,7 @@ const (
 	// InterposerVector forms BUILDKITE_COMMAND by joining podSpec/command
 	// and podSpec/args with spaces, and adds shell quoting around individual
 	// items as needed.
-	// This is intended to mach how Kubernetes interprets command and args: as
+	// This is intended to match how Kubernetes interprets command and args: as
 	// a 'vector' specifying a single command.
 	//
 	// Example:

@@ -224,12 +224,12 @@ func (t testcase) StartController(ctx context.Context, cfg config.Config, custom
 		cfg.Tags = []string{fmt.Sprintf("queue=%s", t.QueueName())}
 	}
 	cfg.Debug = true
-	// During, we often have many test controller running in the same namespaces
-	// Setting a static identifer here so their informer aren't steping on each other.
+	// Test controllers often share a namespace. Give each controller a unique
+	// identifier so their informers don't step on each other.
 	cfg.ID = uuid.New().String()
 
-	// Since we run multiple test controllers in parallel, allowing these would cause port conflict.
-	// We use the profiler nor prometheus metrics for integration test anyway.
+	// Disable the profiler and Prometheus metrics to avoid port conflicts
+	// when running multiple test controllers in parallel.
 	cfg.PrometheusPort = 0
 	cfg.ProfilerAddress = ""
 
