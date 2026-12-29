@@ -87,11 +87,20 @@ func NewAgentClient(ctx context.Context, opts AgentClientOpts) (*AgentClient, er
 		logger:    opts.Logger,
 	}
 
+	// A timed-out HTTP/2 poll cancels its stream but can leave a silent
+	// connection in the pool. Probe it before the default request timeout.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.HTTP2 = &http.HTTP2Config{
+		SendPingTimeout: 30 * time.Second,
+		PingTimeout:     15 * time.Second,
+	}
+
 	clientOpts := []stacksapi.ClientOpt{
 		stacksapi.WithLogger(opts.Logger.With("component", "stacksapi")),
 		stacksapi.WithBaseURL(endpointURL),
 		stacksapi.WithHTTPClient(&http.Client{
-			Timeout: opts.HTTPTimeout,
+			Timeout:   opts.HTTPTimeout,
+			Transport: transport,
 		}),
 		stacksapi.PrependToUserAgent("agent-stack-k8s/" + version.Version()),
 	}
