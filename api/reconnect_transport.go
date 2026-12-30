@@ -1,6 +1,7 @@
 package api
 
 import (
+	"io"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -27,14 +28,36 @@ func newReconnectTransport(t *http.Transport) *reconnectTransport {
 func (rt *reconnectTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	t := rt.current.Load()
 	resp, err := t.RoundTrip(req)
+	if err != nil {
+		rt.replaceAfterTimeout(req, t)
+		return resp, err
+	}
+	// The request can also time out while the caller reads the body.
+	resp.Body = &reconnectBody{ReadCloser: resp.Body, onError: func() { rt.replaceAfterTimeout(req, t) }}
+	return resp, nil
+}
 
+// replaceAfterTimeout replaces t if the failed request req reached its deadline.
+func (rt *reconnectTransport) replaceAfterTimeout(req *http.Request, t *http.Transport) {
 	// Compare the deadline because the error for a timeout varies: http.Client
 	// also cancels the request, which can win the race with the context.
 	deadline, ok := req.Context().Deadline()
-	if err != nil && ok && !time.Now().Before(deadline) {
+	if ok && !time.Now().Before(deadline) {
 		// Only the first timeout on t replaces it. Other requests on t can
 		// finish, then its connections close after IdleConnTimeout.
 		rt.current.CompareAndSwap(t, t.Clone())
 	}
-	return resp, err
+}
+
+type reconnectBody struct {
+	io.ReadCloser
+	onError func()
+}
+
+func (b *reconnectBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && err != io.EOF {
+		b.onError()
+	}
+	return n, err
 }

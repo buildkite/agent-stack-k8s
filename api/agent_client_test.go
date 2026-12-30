@@ -142,8 +142,9 @@ func TestAgentClientReplacesConnectionAfterTimeout(t *testing.T) {
 	const jobID = "018d84b9-4608-4865-9b56-73cc38b02cf2"
 
 	tests := []struct {
-		name string
-		call func(context.Context, *api.AgentClient) error
+		name        string
+		sendHeaders bool // send response headers before stalling
+		call        func(context.Context, *api.AgentClient) error
 	}{
 		{
 			name: "scheduled jobs",
@@ -159,6 +160,22 @@ func TestAgentClientReplacesConnectionAfterTimeout(t *testing.T) {
 				return err
 			},
 		},
+		{
+			name:        "scheduled jobs body",
+			sendHeaders: true,
+			call: func(ctx context.Context, c *api.AgentClient) error {
+				_, _, err := c.GetScheduledJobs(ctx, "", 1)
+				return err
+			},
+		},
+		{
+			name:        "job acquisition tokens body",
+			sendHeaders: true,
+			call: func(ctx context.Context, c *api.AgentClient) error {
+				_, _, err := c.IssueJobAcquisitionTokens(ctx, []string{jobID}, 0)
+				return err
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -168,6 +185,10 @@ func TestAgentClientReplacesConnectionAfterTimeout(t *testing.T) {
 					registering := strings.HasSuffix(r.URL.Path, "/register")
 					if r.Context().Value(connNumber{}) == 1 && !registering {
 						// The server still answers PINGs on this connection.
+						if tc.sendHeaders {
+							w.WriteHeader(http.StatusCreated)
+							_ = http.NewResponseController(w).Flush()
+						}
 						<-r.Context().Done()
 						return
 					}
