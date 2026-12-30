@@ -658,7 +658,7 @@ func TestInvalidPodJSON(t *testing.T) {
 	tc.AssertFail(ctx, build)
 	jobID := tc.FirstCommandJobID(build)
 	fm := tc.FailureMessage(jobID)
-	if got, want := fm, "failed parsing Kubernetes plugin: json: cannot unmarshal number into Go struct field EnvVar.podSpec.containers.env.value of type string"; !strings.Contains(got, want) {
+	if got, want := fm, "failed parsing Kubernetes plugin: json: cannot unmarshal number into Go struct field .podSpec.containers.0.env.0.value of type string"; !strings.Contains(got, want) {
 		t.Errorf("tc.FailureMessage(%q) = %q, want containing %q", jobID, got, want)
 	}
 }
