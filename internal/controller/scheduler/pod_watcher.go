@@ -800,6 +800,9 @@ func (w *podWatcher) failForImageFailure(ctx context.Context, log *slog.Logger, 
 		w.ignoreJob(jobUUID)
 
 	case api.JobStateAccepted, api.JobStateAssigned, api.JobStateRunning:
+		if w.deleteIfAgentNeverStarted(ctx, log, jobUUID, pod) {
+			return
+		}
 		// An agent is already doing something with the job, so we let it fail
 		// rather than acquiring it ourselves. But the agent can't see why a
 		// sibling container won't start - it only reports a generic
@@ -814,6 +817,9 @@ func (w *podWatcher) failForImageFailure(ctx context.Context, log *slog.Logger, 
 	case api.JobStateCanceling, api.JobStateCanceled, api.JobStateFinished, api.JobStateSkipped:
 		// If the job is in one of these states, we can neither acquire nor
 		// cancel it (now or in the future).
+		if w.deleteIfAgentNeverStarted(ctx, log, jobUUID, pod) {
+			return
+		}
 		log.Debug("Job not acquirable or cancelable")
 		w.ignoreJob(jobUUID)
 
@@ -824,6 +830,42 @@ func (w *podWatcher) failForImageFailure(ctx context.Context, log *slog.Logger, 
 		// Log a message but don't do anything.
 		log.Warn("Job not in actionable state")
 	}
+}
+
+// deleteIfAgentNeverStarted deletes a failing pod whose agent container never
+// started, once its Buildkite job is past Scheduled. The agent that owns the
+// job is then somewhere else (another stack on the same queue, or another
+// pod), or the job is over, so this pod can never run it. Nothing else would
+// remove it: the pending timeout skips pods in these waiting states, and the
+// cancel checker stops once the job leaves Scheduled. It would stay Pending
+// until the Job's activeDeadlineSeconds. Scheduler sets BackoffLimit=0, so
+// deleting the pod also ends the k8s Job.
+func (w *podWatcher) deleteIfAgentNeverStarted(ctx context.Context, log *slog.Logger, jobUUID uuid.UUID, pod *corev1.Pod) bool {
+	if !agentContainerNeverStarted(pod) {
+		return false
+	}
+	log.Info("This pod's agent never started and the job is not runnable here. Deleting the pod.")
+	if err := forcefullyDeletePod(ctx, log, w.k8s, &pod.ObjectMeta, "job_not_runnable_here"); err != nil {
+		// Leave the job unignored: the pod is still there.
+		return true
+	}
+	w.ignoreJob(jobUUID)
+	return true
+}
+
+// agentContainerNeverStarted reports whether the pod's agent container is
+// waiting and has never run. Job pods use restartPolicy: Never, so a waiting
+// agent with no previous termination has never started.
+func agentContainerNeverStarted(pod *corev1.Pod) bool {
+	for _, status := range pod.Status.ContainerStatuses {
+		if status.Name != AgentContainerName {
+			continue
+		}
+		return status.State.Waiting != nil &&
+			status.LastTerminationState.Terminated == nil &&
+			!ptr.Deref(status.Started, false)
+	}
+	return false
 }
 
 func (w *podWatcher) ignoreJob(jobUUID uuid.UUID) {
