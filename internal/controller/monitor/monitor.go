@@ -19,7 +19,7 @@ type Monitor struct {
 	logger      *slog.Logger
 	cfg         Config
 	cursor      string // for the next GetScheduledJobs
-	lastQuery   time.Time
+	lastReset   time.Time
 }
 
 type Config struct {
@@ -63,10 +63,9 @@ func (m *Monitor) getScheduledCommandJobs(ctx context.Context) (jobs []*api.Agen
 	// Because of eventual consistency, continuing to query only for new jobs
 	// means that some jobs could be missed. Every so often, restart from the
 	// beginning.
-	if start.Sub(m.lastQuery) > m.cfg.QueryResetInterval {
+	if m.shouldResetCursor(start) {
 		m.cursor = ""
 	}
-	m.lastQuery = start
 
 	// Repeat the paginated query.
 	for range m.cfg.PaginationDepthLimit {
@@ -93,6 +92,18 @@ func (m *Monitor) getScheduledCommandJobs(ctx context.Context) (jobs []*api.Agen
 		}
 	}
 	return jobs, 0, nil
+}
+
+// shouldResetCursor reports whether the pagination cursor should be dropped
+// before a query that starts at now. The interval is measured from the last
+// reset rather than from the previous query: polls run far more often than the
+// reset interval, so measuring from the previous query would never reset.
+func (m *Monitor) shouldResetCursor(now time.Time) bool {
+	if now.Sub(m.lastReset) <= m.cfg.QueryResetInterval {
+		return false
+	}
+	m.lastReset = now
+	return true
 }
 
 func (m *Monitor) Start(ctx context.Context, handler model.ManyJobHandler) <-chan error {
